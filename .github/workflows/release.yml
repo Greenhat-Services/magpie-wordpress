@@ -1,0 +1,48 @@
+name: Release
+
+# Pushing a tag such as v0.2.0 publishes a GitHub release with magpie.zip attached.
+# Sites running the plugin see it on their WordPress updates screen within a few hours.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the plugin version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          header="$(sed -n 's/^ \* Version: *//p' magpie.php)"
+          constant="$(sed -n "s/^define('MAGPIE_WP_VERSION', '\(.*\)');/\1/p" magpie.php)"
+          if [ "$version" != "$header" ] || [ "$version" != "$constant" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match magpie.php (header $header, constant $constant)." >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - run: composer test
+
+      - name: Build magpie.zip
+        run: git archive --format=zip --prefix=magpie/ -o magpie.zip "$GITHUB_REF_NAME"
+
+      - name: Release notes from the changelog
+        run: |
+          awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          test -s notes.md || echo "Version $VERSION." > notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" magpie.zip --title "$GITHUB_REF_NAME" --notes-file notes.md

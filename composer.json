@@ -1,0 +1,29 @@
+{
+    "name": "greenhat-services/magpie-wordpress",
+    "description": "Magpie error tracking for WordPress.",
+    "type": "wordpress-plugin",
+    "license": "MIT",
+    "keywords": ["wordpress", "magpie", "error-tracking", "exceptions", "monitoring"],
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.6|^10.5|^11.0|^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Magpie\\WordPress\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Magpie\\WordPress\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

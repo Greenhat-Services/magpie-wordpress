@@ -1,0 +1,7 @@
+# Left out of the release zip (git archive), which is what sites install.
+/.github export-ignore
+/tests export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/composer.json export-ignore
+/phpunit.xml.dist export-ignore

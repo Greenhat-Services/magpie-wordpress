@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Magpie
  * Description:       Error tracking for WordPress, reporting to Magpie.
- * Version:           0.1.0
+ * Version:           0.1.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Greenhat
@@ -20,7 +20,7 @@ if (defined('MAGPIE_WP_VERSION')) {
     return;
 }
 
-define('MAGPIE_WP_VERSION', '0.1.0');
+define('MAGPIE_WP_VERSION', '0.1.1');
 define('MAGPIE_WP_FILE', __FILE__);
 
 spl_autoload_register(static function ($class) {

@@ -134,7 +134,9 @@ final class SettingsPage
                 </p></div>
             <?php } else { ?>
                 <div class="notice notice-warning inline"><p>
-                    <?php echo esc_html(__('Magpie is not reporting errors.', 'magpie').' '.(string) Plugin::disabledReason()); ?>
+                    <?php echo esc_html($settings['dsn'] === ''
+                        ? __('Magpie is not reporting errors yet. Paste the DSN below and click Save Changes.', 'magpie')
+                        : __('Magpie is not reporting errors.', 'magpie').' '.(string) Plugin::disabledReason()); ?>
                 </p></div>
             <?php } ?>
 
@@ -197,6 +199,11 @@ final class SettingsPage
                 <input type="hidden" name="action" value="<?php echo esc_attr(self::TEST_ACTION); ?>">
                 <?php wp_nonce_field(self::TEST_ACTION); ?>
                 <?php submit_button(__('Send test event', 'magpie'), 'secondary', 'submit', false, $client->enabled() ? [] : ['disabled' => 'disabled']); ?>
+                <?php if (! $client->enabled()) { ?>
+                    <span class="description" style="margin-left: 8px;"><?php echo esc_html($settings['dsn'] === ''
+                        ? __('Save a DSN first. The test uses the saved settings, not what is typed above.', 'magpie')
+                        : __('Unavailable while Magpie is not reporting errors.', 'magpie')); ?></span>
+                <?php } ?>
             </form>
         </div>
         <?php

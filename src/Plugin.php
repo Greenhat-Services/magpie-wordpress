@@ -143,7 +143,7 @@ final class Plugin
         }
 
         if ((string) $options['dsn'] === '') {
-            self::$disabledReason = 'No DSN is set.';
+            self::$disabledReason = 'No DSN has been saved.';
 
             return null;
         }

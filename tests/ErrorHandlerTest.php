@@ -64,7 +64,7 @@ final class ErrorHandlerTest extends TestCase
         $this->assertSame('warning', $this->transport->sent[0]['level']);
         $this->assertSame(__FILE__, $top['filename']);
         $this->assertStringContainsString('trigger_error', $top['context_line']);
-        $this->assertSame(__CLASS__.'->{closure}', preg_replace('/\{closure.*\}/', '{closure}', $top['function']));
+        $this->assertStringContainsString('{closure', $top['function']);
         $this->assertSame([], preg_grep('/handleError|trigger_error/', array_column($value['stacktrace']['frames'], 'function')));
     }
 

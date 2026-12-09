@@ -16,6 +16,21 @@ function update_option($name, $value, $autoload = null)
     return true;
 }
 
+function delete_option($name)
+{
+    unset($GLOBALS['magpie_test']['options'][$name]);
+
+    return true;
+}
+
+/** Stands in for fastcgi_finish_request() / litespeed_finish_request() in tests. */
+function magpie_test_finish_request()
+{
+    $GLOBALS['magpie_test']['finished'] = ($GLOBALS['magpie_test']['finished'] ?? 0) + 1;
+
+    return true;
+}
+
 function add_filter($hook, $callback, $priority = 10, $args = 1)
 {
     $GLOBALS['magpie_test']['filters'][$hook][] = $callback;
@@ -97,6 +112,11 @@ function wp_remote_post($url, $args = [])
 function wp_remote_retrieve_response_code($response)
 {
     return is_array($response) ? ($response['response']['code'] ?? '') : '';
+}
+
+function wp_remote_retrieve_header($response, $header)
+{
+    return is_array($response) ? ($response['headers'][strtolower($header)] ?? '') : '';
 }
 
 function wp_remote_retrieve_body($response)

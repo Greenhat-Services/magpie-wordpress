@@ -6,6 +6,7 @@ use InvalidArgumentException;
 use Magpie\WordPress\Dsn;
 use Magpie\WordPress\Options;
 use Magpie\WordPress\Plugin;
+use Magpie\WordPress\Transport\HttpTransport;
 
 /**
  * Settings > Magpie: the DSN, what to capture, and a button that sends a test event.
@@ -132,6 +133,14 @@ final class SettingsPage
                     }
                     ?>
                 </p></div>
+                <?php if (($pause = HttpTransport::pause()) !== null) { ?>
+                    <div class="notice notice-warning inline"><p>
+                        <?php
+                        /* translators: 1: minutes left, 2: the error */
+                        echo esc_html(sprintf(__('Sending is paused for %1$d more minute(s), so visitors do not wait for a Magpie that cannot be reached. Send a test event to try again now. Last error: %2$s', 'magpie'), (int) ceil(($pause['until'] - time()) / 60), $pause['reason']));
+                        ?>
+                    </p></div>
+                <?php } ?>
             <?php } else { ?>
                 <div class="notice notice-warning inline"><p>
                     <?php echo esc_html($settings['dsn'] === ''

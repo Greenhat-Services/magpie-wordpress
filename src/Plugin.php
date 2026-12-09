@@ -90,9 +90,9 @@ final class Plugin
                 self::$integrations->databaseErrors();
             }
 
-            // The visitor has their page before Magpie is contacted.
-            if ($client->pending() > 0 && function_exists('fastcgi_finish_request')) {
-                fastcgi_finish_request();
+            // The visitor has their page before Magpie is contacted, where the server allows it.
+            if ($client->pending() > 0) {
+                self::releaseVisitor();
             }
 
             $client->flush();
@@ -103,6 +103,27 @@ final class Plugin
         } catch (Throwable $e) {
             // Monitoring must never break the site.
         }
+    }
+
+    /**
+     * Ends the response, so the visitor stops waiting while the PHP worker carries on.
+     * PHP-FPM has fastcgi_finish_request(); LiteSpeed (LSAPI) has litespeed_finish_request(). Under Apache's mod_php
+     * and php-cgi there is neither, and the visitor waits for the sends.
+     *
+     * @param  list<string>  $finishers  Tried in order; only replaced in tests.
+     * @return string|null The function that ended the response.
+     */
+    public static function releaseVisitor(array $finishers = ['fastcgi_finish_request', 'litespeed_finish_request']): ?string
+    {
+        foreach ($finishers as $finish) {
+            if (function_exists($finish)) {
+                $finish();
+
+                return $finish;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -117,6 +138,11 @@ final class Plugin
 
         if ($transport === null) {
             return ['ok' => false, 'message' => (string) (self::$disabledReason ?? 'Magpie is not configured.')];
+        }
+
+        // Asked for by an admin: try Magpie now, even while sending is paused after a failure.
+        if ($transport instanceof HttpTransport) {
+            $transport->resume();
         }
 
         // Anything captured earlier in this request is delivered first, so the result below is the test event's.

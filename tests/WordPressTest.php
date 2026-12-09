@@ -9,6 +9,7 @@ use Magpie\WordPress\Heartbeat;
 use Magpie\WordPress\Integrations;
 use Magpie\WordPress\Options;
 use Magpie\WordPress\Platform;
+use Magpie\WordPress\Plugin;
 use Magpie\WordPress\Release;
 use Magpie\WordPress\Transport\HttpTransport;
 use PHPUnit\Framework\TestCase;
@@ -120,6 +121,69 @@ final class WordPressTest extends TestCase
         $GLOBALS['magpie_test']['http_response'] = new WP_Error('http_request_failed', 'cURL error 6: Could not resolve host');
         $this->assertFalse($transport->send(['message' => 'x']));
         $this->assertSame('cURL error 6: Could not resolve host', $transport->lastError());
+    }
+
+    public function test_an_unreachable_magpie_pauses_sending_for_every_request(): void
+    {
+        $GLOBALS['magpie_test']['http_response'] = new WP_Error('http_request_failed', 'cURL error 28: Operation timed out after 3001 milliseconds');
+        $transport = new HttpTransport(Dsn::parse('https://abc@ingest.test/9'));
+
+        $this->assertFalse($transport->send(['message' => 'first']));
+        $this->assertFalse($transport->send(['message' => 'second']));
+        $this->assertCount(1, $GLOBALS['magpie_test']['http'], 'the second send must not wait for the timeout again');
+        $this->assertSame('Sending is paused because Magpie could not be reached: cURL error 28: Operation timed out after 3001 milliseconds', $transport->lastError());
+
+        $pause = HttpTransport::pause();
+        $this->assertNotNull($pause);
+        $this->assertEqualsWithDelta(time() + HttpTransport::PAUSE_SECONDS, $pause['until'], 2);
+
+        // The next page view is a new request with a new transport: it does not try either.
+        $this->assertFalse((new HttpTransport(Dsn::parse('https://abc@ingest.test/9')))->send(['message' => 'next request']));
+        $this->assertCount(1, $GLOBALS['magpie_test']['http']);
+    }
+
+    public function test_an_overloaded_magpie_pauses_for_its_retry_after_but_a_bad_key_does_not(): void
+    {
+        $transport = new HttpTransport(Dsn::parse('https://abc@ingest.test/9'));
+
+        $GLOBALS['magpie_test']['http_response'] = ['response' => ['code' => 401], 'body' => '{"error":"Unknown DSN key."}'];
+        $this->assertFalse($transport->send(['message' => 'x']));
+        $this->assertNull(HttpTransport::pause());
+
+        $GLOBALS['magpie_test']['http_response'] = ['response' => ['code' => 503], 'headers' => ['retry-after' => '120'], 'body' => ''];
+        $this->assertFalse($transport->send(['message' => 'x']));
+        $this->assertEqualsWithDelta(time() + 120, HttpTransport::pause()['until'], 2);
+
+        $GLOBALS['magpie_test']['options'][HttpTransport::PAUSE_OPTION] = null;
+        $later = new HttpTransport(Dsn::parse('https://abc@ingest.test/9'));
+        $GLOBALS['magpie_test']['http_response'] = ['response' => ['code' => 429], 'headers' => ['retry-after' => '999999'], 'body' => ''];
+        $this->assertFalse($later->send(['message' => 'x']));
+        $this->assertEqualsWithDelta(time() + 3600, HttpTransport::pause()['until'], 2, 'Retry-After is capped at an hour');
+    }
+
+    public function test_sending_resumes_after_the_pause_or_when_asked(): void
+    {
+        $GLOBALS['magpie_test']['options'][HttpTransport::PAUSE_OPTION] = ['until' => time() - 1, 'reason' => 'old'];
+        $transport = new HttpTransport(Dsn::parse('https://abc@ingest.test/9'));
+        $this->assertTrue($transport->send(['message' => 'x']), 'an expired pause is ignored');
+        $this->assertArrayNotHasKey(HttpTransport::PAUSE_OPTION, $GLOBALS['magpie_test']['options'], 'and cleared once Magpie answers');
+
+        $GLOBALS['magpie_test']['options'][HttpTransport::PAUSE_OPTION] = ['until' => time() + 300, 'reason' => 'timed out'];
+        $paused = new HttpTransport(Dsn::parse('https://abc@ingest.test/9'));
+        $this->assertFalse($paused->send(['message' => 'x']));
+        $paused->resume();
+        $this->assertTrue($paused->send(['message' => 'x']));
+        $this->assertNull(HttpTransport::pause());
+    }
+
+    public function test_the_visitor_is_released_by_the_first_finish_function_the_server_has(): void
+    {
+        unset($GLOBALS['magpie_test']['finished']);
+
+        $this->assertSame('magpie_test_finish_request', Plugin::releaseVisitor(['magpie_no_such_function', 'magpie_test_finish_request']));
+        $this->assertSame(1, $GLOBALS['magpie_test']['finished']);
+        $this->assertNull(Plugin::releaseVisitor(['magpie_no_such_function']));
+        $this->assertSame(['fastcgi_finish_request', 'litespeed_finish_request'], (new \ReflectionMethod(Plugin::class, 'releaseVisitor'))->getParameters()[0]->getDefaultValue());
     }
 
     public function test_outgoing_http_calls_become_breadcrumbs_but_not_the_sdks_own(): void
